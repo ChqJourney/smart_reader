@@ -11,6 +11,8 @@ import rehypeKatex from "rehype-katex";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import { defaultSchema, type Schema } from "hast-util-sanitize";
+import type { Root, Html } from "mdast";
+import type { Root as HastRoot, Element } from "hast";
 import "katex/dist/katex.min.css";
 import { useModal } from "../hooks/useModal";
 import { copyToClipboard } from "../utils/clipboard";
@@ -23,6 +25,7 @@ import {
   type ValidatedCitation,
 } from "../services/citations";
 import { createCitationLinksPlugin } from "../utils/citationLinks";
+import { normalizeMathDelimiters } from "../utils/markdownContent";
 
 interface MarkdownRendererProps {
   content: string;
@@ -39,6 +42,77 @@ interface ErrorBoundaryProps {
 
 interface ErrorBoundaryState {
   hasError: boolean;
+  content: string;
+}
+
+const SVG_DOLLAR = "\uE000specreader-svg-dollar\uE001";
+
+function remarkSvgDocument(source: string) {
+  return (tree: Root) => {
+    const html: Html = { type: "html", value: source };
+    tree.children = [html];
+  };
+}
+
+// Markdown 会在空行处切断 raw HTML。按原位置重建完整 SVG，避免 <text>
+// 等内容被解析成 SVG 外部的段落。
+function remarkWholeSvgBlocks(source: string) {
+  return (tree: Root) => {
+    for (let start = 0; start < tree.children.length; start++) {
+      const startNode = tree.children[start];
+      if (startNode.type !== "html" || !/<svg[\s>]/i.test(startNode.value)) {
+        continue;
+      }
+      for (let end = start; end < tree.children.length; end++) {
+        const endNode = tree.children[end];
+        const startOffset = startNode.position?.start.offset;
+        const endOffset = endNode.position?.end.offset;
+        if (startOffset === undefined || endOffset === undefined) continue;
+        const raw = source.slice(startOffset, endOffset);
+        const closing = raw.toLowerCase().lastIndexOf("</svg>");
+        if (closing === -1) continue;
+        const replacement: Html = {
+          type: "html",
+          value: raw
+            .slice(0, closing + 6)
+            .split("$")
+            .join(SVG_DOLLAR),
+          position: {
+            start: startNode.position!.start,
+            end: endNode.position!.end,
+          },
+        };
+        tree.children.splice(start, end - start + 1, replacement);
+        break;
+      }
+    }
+  };
+}
+
+// rehype-raw 会把 $...$ 转成 <code>，HTML 解析器随后会把它移出 SVG。
+// 先保护美元符号，raw HTML 解析完成后立即还原，避免 KaTeX 的 HTML
+// 节点进入 SVG <text>。
+function rehypeRestoreSvgDollars() {
+  const restore = (value: string) => value.split(SVG_DOLLAR).join("$");
+  const visit = (parent: HastRoot | Element) => {
+    for (const child of parent.children) {
+      if (child.type === "text") {
+        child.value = restore(child.value);
+        continue;
+      }
+      if (child.type !== "element") continue;
+      for (const [name, value] of Object.entries(child.properties)) {
+        if (typeof value === "string") child.properties[name] = restore(value);
+        if (Array.isArray(value)) {
+          child.properties[name] = value.map((item) =>
+            typeof item === "string" ? restore(item) : item
+          );
+        }
+      }
+      visit(child);
+    }
+  };
+  return (tree: HastRoot) => visit(tree);
 }
 
 // 扩展 sanitize schema：保留 KaTeX 所需的 class/style，并允许常见 SVG 标签。
@@ -58,6 +132,11 @@ const svgTagNames = [
   "text",
   "tspan",
   "title",
+  "marker",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "clipPath",
 ];
 
 const svgAttributes = [
@@ -85,7 +164,47 @@ const svgAttributes = [
   "ry",
   "transform",
   "opacity",
+  "fillOpacity",
+  "fillRule",
+  "strokeOpacity",
+  "strokeDasharray",
+  "strokeDashoffset",
+  "strokeMiterlimit",
+  "fontFamily",
+  "fontSize",
+  "fontStyle",
+  "fontWeight",
+  "textAnchor",
+  "dominantBaseline",
+  "markerStart",
+  "markerMid",
+  "markerEnd",
+  "markerWidth",
+  "markerHeight",
+  "markerUnits",
+  "refX",
+  "refY",
+  "orient",
+  "offset",
+  "stopColor",
+  "stopOpacity",
+  "gradientUnits",
+  "gradientTransform",
+  "spreadMethod",
+  "fx",
+  "fy",
+  "fr",
+  "clipPath",
+  "clipPathUnits",
+  "clipRule",
 ];
+
+const svgTagAttributes = Object.fromEntries(
+  svgTagNames.map((tagName) => [
+    tagName,
+    [...(defaultSchema.attributes?.[tagName] ?? []), ...svgAttributes],
+  ])
+);
 
 const sanitizeSchema: Schema = {
   ...defaultSchema,
@@ -107,22 +226,7 @@ const sanitizeSchema: Schema = {
       "dataCitationReference",
       "dataCitationReferenceId",
     ],
-    svg: [...(defaultSchema.attributes?.svg ?? []), ...svgAttributes],
-    g: [...(defaultSchema.attributes?.g ?? []), ...svgAttributes],
-    path: [...(defaultSchema.attributes?.path ?? []), ...svgAttributes],
-    circle: [...(defaultSchema.attributes?.circle ?? []), ...svgAttributes],
-    rect: [...(defaultSchema.attributes?.rect ?? []), ...svgAttributes],
-    line: [...(defaultSchema.attributes?.line ?? []), ...svgAttributes],
-    polyline: [...(defaultSchema.attributes?.polyline ?? []), ...svgAttributes],
-    polygon: [...(defaultSchema.attributes?.polygon ?? []), ...svgAttributes],
-    ellipse: [...(defaultSchema.attributes?.ellipse ?? []), ...svgAttributes],
-    text: [
-      ...(defaultSchema.attributes?.text ?? []),
-      ...svgAttributes,
-      "fontSize",
-      "fontFamily",
-    ],
-    tspan: [...(defaultSchema.attributes?.tspan ?? []), ...svgAttributes],
+    ...svgTagAttributes,
   },
 };
 
@@ -243,6 +347,7 @@ function SvgPreview({
       <svg {...svgProps}>{children}</svg>
     ) : (
       <ReactMarkdown
+        remarkPlugins={[[remarkSvgDocument, source]]}
         rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
         components={{
           svg: ({ node: _node, ...props }) => <svg {...props} />,
@@ -396,11 +501,20 @@ class MarkdownErrorBoundary extends React.Component<
 > {
   constructor(props: ErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, content: props.content };
   }
 
-  static getDerivedStateFromError(): ErrorBoundaryState {
+  static getDerivedStateFromError(): Partial<ErrorBoundaryState> {
     return { hasError: true };
+  }
+
+  static getDerivedStateFromProps(
+    props: ErrorBoundaryProps,
+    state: ErrorBoundaryState
+  ): Partial<ErrorBoundaryState> | null {
+    return props.content === state.content
+      ? null
+      : { hasError: false, content: props.content };
   }
 
   render() {
@@ -433,8 +547,12 @@ function MarkdownRenderer({
     () => createCitationLinksPlugin(citations, Boolean(onCitationClick)),
     [citations, onCitationClick]
   );
-  const contentRef = useRef(content);
-  contentRef.current = content;
+  const normalizedContent = useMemo(
+    () => normalizeMathDelimiters(content, SVG_DOLLAR),
+    [content]
+  );
+  const contentRef = useRef(normalizedContent);
+  contentRef.current = normalizedContent;
   const citationByIdRef = useRef(citationById);
   citationByIdRef.current = citationById;
   const onCitationClickRef = useRef(onCitationClick);
@@ -551,16 +669,21 @@ function MarkdownRenderer({
     <MarkdownErrorBoundary content={content} className={className}>
       <div className={`markdown-content ${className}`}>
         <ReactMarkdown
-          remarkPlugins={[remarkGfm, remarkMath]}
+          remarkPlugins={[
+            remarkGfm,
+            remarkMath,
+            [remarkWholeSvgBlocks, normalizedContent],
+          ]}
           rehypePlugins={[
             rehypeRaw,
+            rehypeRestoreSvgDollars,
             citationPlugin,
             [rehypeSanitize, sanitizeSchema],
             rehypeKatex,
           ]}
           components={components}
         >
-          {content}
+          {normalizedContent}
         </ReactMarkdown>
       </div>
     </MarkdownErrorBoundary>

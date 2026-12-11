@@ -53,6 +53,50 @@ test.describe("PDF selection → interpret (streaming)", () => {
   });
 });
 
+test.describe("PDF interpretation SVG and math rendering", () => {
+  test.beforeEach(async ({ page }) => {
+    await setupTauriMock(page, {
+      pdfs: [{ path: "/test/sample.pdf", fixture: "sample.pdf" }],
+      streamChunks: [
+        '公式 \\(E=mc^2\\)\n\n\\[x=\\frac{1}{2}\\]\n\n```svg\n<svg viewBox="0 0 100 100">\n',
+        '<defs><marker id="arrow"><path d="M0,0 L10,5" /></marker></defs>\n<text x="0" y="20">\n\nE=mc^2\n\n</text>\n',
+        '<line x1="0" y1="0" x2="50" y2="50" marker-end="url(#arrow)" />\n</svg>\n```',
+      ],
+      streamIntervalMs: 30,
+    });
+    await page.goto("/");
+  });
+
+  test("streams SVG with blank lines and LaTeX delimiters correctly", async ({
+    page,
+  }) => {
+    await page.getByTestId("open-pdf-btn").click();
+    const overlay = page.locator(".pdf-selection-overlay").first();
+    await expect(overlay).toBeVisible();
+    await page.waitForTimeout(2000);
+    await overlay.click({ position: { x: 467, y: 540 } });
+    const toolbar = page.locator(".selection-toolbar");
+    await expect(toolbar).toBeVisible();
+    await toolbar.getByRole("button", { name: "解读", exact: true }).click();
+
+    const assistant = page.locator(
+      ".ai-chat-panel .ai-chat-message.assistant .ai-chat-content"
+    );
+    await expect(
+      assistant.locator(".markdown-svg-stage svg text")
+    ).toContainText("E=mc^2");
+    await expect(assistant.locator(".markdown-svg-stage marker")).toHaveCount(
+      1
+    );
+    await expect(assistant.locator(".markdown-svg-stage line")).toHaveAttribute(
+      "marker-end",
+      "url(#arrow)"
+    );
+    await expect(assistant.locator(".katex")).toHaveCount(2);
+    await expect(assistant.locator(".katex-display")).toHaveCount(1);
+  });
+});
+
 test.describe("PDF interpretation verified citation navigation", () => {
   test.beforeEach(async ({ page }) => {
     await setupTauriMock(page, {

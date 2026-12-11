@@ -245,6 +245,132 @@ describe("MarkdownRenderer", () => {
     expect(onScroll).not.toHaveBeenCalled();
   });
 
+  it("preserves blank lines inside fenced SVG text", () => {
+    const content = `\`\`\`svg
+<svg viewBox="0 0 100 100">
+  <text x="0" y="20">
+
+E=mc^2
+
+  </text>
+</svg>
+\`\`\``;
+    render(<MarkdownRenderer content={content} />);
+
+    const stage = document.querySelector(".markdown-svg-stage");
+    expect(stage?.querySelector("svg text")).toHaveTextContent("E=mc^2");
+    expect(stage?.querySelector("svg + p")).not.toBeInTheDocument();
+  });
+
+  it("preserves blank lines inside raw SVG text", () => {
+    const content = `<svg viewBox="0 0 100 100">
+  <text x="0" y="20">
+
+E=mc^2
+
+  </text>
+</svg>`;
+    render(<MarkdownRenderer content={content} />);
+
+    const stage = document.querySelector(".markdown-svg-stage");
+    expect(stage?.querySelector("svg text")).toHaveTextContent("E=mc^2");
+    expect(stage?.querySelector("svg + p")).not.toBeInTheDocument();
+  });
+
+  it("keeps common SVG marker and typography attributes", () => {
+    const content = `\`\`\`svg
+<svg viewBox="0 0 100 100">
+  <defs><marker id="arrow" markerWidth="10" refX="9" orient="auto"><path d="M0,0 L10,5" /></marker></defs>
+  <line x1="0" y1="0" x2="50" y2="50" marker-end="url(#arrow)" />
+  <text x="50" y="20" font-family="sans-serif" font-weight="bold" text-anchor="middle">Label</text>
+</svg>
+\`\`\``;
+    render(<MarkdownRenderer content={content} />);
+
+    const stage = document.querySelector(".markdown-svg-stage");
+    expect(stage?.querySelector("marker")).toHaveAttribute("markerWidth", "10");
+    expect(stage?.querySelector("line")).toHaveAttribute(
+      "marker-end",
+      "url(#arrow)"
+    );
+    expect(stage?.querySelector("text")).toHaveAttribute("font-weight", "bold");
+    expect(stage?.querySelector("text")).toHaveAttribute(
+      "text-anchor",
+      "middle"
+    );
+  });
+
+  it("renders LaTeX parenthesis and bracket delimiters", () => {
+    const content = [
+      String.raw`行内 \(E=mc^2\)`,
+      "",
+      String.raw`\[x=\frac{1}{2}\]`,
+    ].join("\n");
+    render(<MarkdownRenderer content={content} />);
+
+    expect(document.querySelectorAll(".katex")).toHaveLength(2);
+    expect(document.querySelector(".katex-display")).toBeInTheDocument();
+  });
+
+  it("does not normalize LaTeX delimiters in code examples", () => {
+    const content = [
+      "```latex",
+      String.raw`\(E=mc^2\)`,
+      "```",
+      "",
+      String.raw`行内代码：` + "`" + String.raw`\(x\)` + "`",
+    ].join("\n");
+    render(<MarkdownRenderer content={content} />);
+
+    expect(document.querySelector(".katex")).not.toBeInTheDocument();
+    expect(document.querySelector(".markdown-content")).toHaveTextContent(
+      String.raw`\(E=mc^2\)`
+    );
+  });
+
+  it("keeps formulas in SVG as text instead of inserting HTML into text elements", () => {
+    const { rerender } = render(
+      <MarkdownRenderer content='<svg><text x="0" y="20">$E=mc^2$</text></svg>' />
+    );
+    expect(
+      document.querySelector(".markdown-svg-stage svg text")
+    ).toHaveTextContent("$E=mc^2$");
+    expect(document.querySelector(".katex")).not.toBeInTheDocument();
+
+    rerender(
+      <MarkdownRenderer
+        content={'```svg\n<svg><text x="0" y="20">$E=mc^2$</text></svg>\n```'}
+      />
+    );
+    expect(
+      document.querySelector(".markdown-svg-stage svg text")
+    ).toHaveTextContent("$E=mc^2$");
+    expect(document.querySelector(".katex")).not.toBeInTheDocument();
+  });
+
+  it("renders a bracket formula when its streaming delimiter closes", () => {
+    const { rerender } = render(
+      <MarkdownRenderer content={String.raw`\[E=mc^2`} />
+    );
+    expect(document.querySelector(".katex")).not.toBeInTheDocument();
+
+    rerender(<MarkdownRenderer content={String.raw`\[E=mc^2\]`} />);
+    expect(document.querySelector(".katex-display")).toBeInTheDocument();
+  });
+
+  it("keeps SVG completion detection aligned after math normalization", async () => {
+    const incomplete = `${String.raw`\(x=1\)`}\n\n\`\`\`svg\n<svg><circle r="4" /></svg>`;
+    const { rerender } = render(<MarkdownRenderer content={incomplete} />);
+    expect(screen.getByRole("button", { name: "预览" })).toBeDisabled();
+
+    rerender(<MarkdownRenderer content={`${incomplete}\n\`\`\``} />);
+    await waitFor(() =>
+      expect(
+        document.querySelector(".markdown-svg-stage svg circle")
+      ).toBeInTheDocument()
+    );
+  });
+
   it("opens links in a new tab", () => {
     render(<MarkdownRenderer content="[链接](https://example.com)" />);
     const link = screen.getByRole("link", { name: "链接" });

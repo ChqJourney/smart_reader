@@ -112,7 +112,7 @@ npm install
 │   │   ├── AiChatPanel.tsx            # 右侧面板（暂存区、解读记录（页码/类型徽章/LLM 摘要/范围过滤/排序下拉/会话删除）、列表态底部自由提问输入框 AskInput、流式中止）
 │   │   ├── ContextWidget.tsx          # 会话上下文用量条（数据源 activeSession.lastPromptTokens，已接入 AiChatPanel）
 │   │   ├── ReferenceCandidatesModal.tsx # 重复条款/Table/Figure 编号的页码与标题候选选择
-│   │   ├── MarkdownRenderer.tsx       # react-markdown + gfm/math/katex，自定义 sanitize schema；表格横向滚动/展开，内联与 fenced SVG 预览/源码/复制/导出/放大；公式解析失败降级纯文本
+│   │   ├── MarkdownRenderer.tsx       # react-markdown + gfm/math/katex（支持 \(...\) / \[...\] 归一化），自定义 sanitize schema；表格横向滚动/展开，内联与 fenced SVG 经独立 raw HTML 块解析后预览/源码/复制/导出/放大（保留空行与常见箭头/字体属性，SVG 内公式保留文本）；公式解析失败降级纯文本并随内容更新恢复
 │   │   ├── ThinkingIndicator.tsx      # 思考中/已思考 tokens 指示（可展开 reasoningContent）
 │   │   ├── SettingsModal.tsx          # 全局设置 Modal（左侧分页：模型设置 / 功能设置 / 系统设置 / 关于）
 │   │   ├── SetupWizard.tsx            # 首次启动配置向导（选平台 → 填 Key → 测试连接）
@@ -546,7 +546,7 @@ runSessionStream（usePersistence.ts）
   - `pdf-large-doc.spec.ts`：>50 页大文档回归——适合宽度不横向偏移、深度缩放页码不抖动、快速切换 tab 恢复页码（fixtures 含 `gen-sample-long-pdf.mjs` 生成的 60 页 PDF）。
   - `pdf-rapid-zoom.spec.ts`：快速缩放回归。
   - `pdf-selection-translate.spec.ts`：选区翻译流程。
-  - `pdf-interpret-stream.spec.ts`：发起解读后自动进入会话 chatbox 并流式输出回答。
+  - `pdf-interpret-stream.spec.ts`：发起解读后自动进入会话 chatbox 并流式输出回答；覆盖含空行/箭头的 SVG 与 `\(...\)` / `\[...\]` 公式渲染。
   - `pdf-reference-navigation.spec.ts`：AI 回复中的条款 / Table / Figure 标题精确跳转、重复编号候选与旋转页定位；复合页码以 PDF 物理页为准，印刷页经 PageLabels 跳转（fixtures `sample-references.pdf` 由 `gen-sample-references-pdf.mjs` 生成）。
   - `pdf-search.spec.ts`：全文搜索命中高亮并滚动到所在页、Enter / Shift+Enter 匹配间跳转、无匹配空态。
   - `pdf-link-preview.spec.ts`：条款链接悬停预览（悬停弹窗渲染目标页、移开自动关闭）。

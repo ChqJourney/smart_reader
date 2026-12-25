@@ -35,6 +35,7 @@
 - 解读 / 自定义解读会话可分享：会话头部「分享」下拉支持复制结构化 Markdown 到剪贴板或导出 .md 文件（原文片段以引用块 + 来源行展示，有来源时跳过模板 prompt、无来源的自由提问会话保留首条提问，tool 消息 / 思考内容一律跳过，见 `services/share.ts`）。
 - 回答引用可追溯：用户选区与 PDF 工具结果生成程序分配的 `SourceEvidence`（`services/citations.ts`），模型只能以 `[[cite:evidenceId]]` 引用；最终 assistant 消息持久化 `citations`，工具消息持久化 `evidence`。`MarkdownRenderer` 将有效证据显示为「已验证引用」并支持 fileHash + page + pdfY 精确跳转（含跨 Tab / 分屏 / 休眠唤醒）；普通页码、Clause/Section、Table/Figure（含中文表/图与 Annex 编号）显示为未验证导航，经 `services/pdfReferences.ts` 的按文件缓存标题索引定位——跨 text item 合并标题、过滤目录、重复编号弹候选、旋转页使用完整坐标转换；无文本层明确降级，不与无匹配混淆。页码默认按 PDF 物理页解析，`印刷页（PDF 页）`复合引用以 PDF 页为准，显式印刷页经 PageLabels 换算，重复标签提供候选。未知或伪造 ID 为无效引用，不算验证通过。分享导出保留已验证来源并剥离内部引用标记。
 - 完整持久化数据备份：设置「系统设置」页可导出 / 恢复 ZIP（`services/backup.ts` + 后端 `backup.rs`），包含 annotations、会话及图片、settings（强制清空 apiKey）、recent_files；不含 PDF 原件、API Key、日志、词典、打印临时文件与有意不落盘的暂存片段。导出前 flush 防抖写入，流式中禁用；manifest 记录格式版本 / 文件大小 / SHA-256，恢复经路径白名单、JSON / 校验和检查、staging + rollback 替换，先生成恢复前备份，成功后重启。ZIP 未加密，UI 明示妥善保管。
+- 匿名激活统计：首次 AI 面板会话成功收尾后由 Rust 后端异步发送一次仅含 `event` / `schema` 的事件，不携带标识符、文档或对话内容。成功后写入独立 `activation.json`（不进备份），失败静默且仅在下一次 AI 成功时重试；接口与服务端最小化日志要求见 `docs/ACTIVATION_API.md`，安装许可页末尾包含英文披露。
 - 最近文件下拉面板：置顶常用标准、按文件名/路径搜索、显示目录/相对时间/上次读到的页码、失效文件置灰、单条移除与两段式清空、从列表直接在分屏打开对照（快捷键 Ctrl/Cmd+Shift+O 开合面板）。
 - 鼠标悬停英文单词显示本地 ECDICT 词典翻译（设置中可开关，首次启用需下载离线词典）。
 - 条款链接悬停预览（画中画）：默认关闭，设置「功能设置」页开启。悬停在 PDF 自带的文档内链接（条款号引用，带内部 dest）上 2 秒弹出小窗，复用 viewer 的 PDF 代理渲染目标页并自动滚动到 dest 位置（XYZ 取完整 X/Y、FitH 取 Y，其余形态退化页首）；小窗 portal 到 body，可拖动（复用 useDrag）、右下角调大小（拖动中 canvas CSS 拉伸、松手按新宽度重渲）、内容区原生滚动、内容可缩放（头部 ± 按钮或 Ctrl/Cmd+滚轮，0.5x–3x 步进 1.2、接近 1 时吸附回 1，缩放按内容比例锚定滚动位置；zoom=1 时 canvas CSS width:100% 跟随窗口拉伸，放大后按视口像素定宽走内容区滚动）、左键拖拽平移内容（复用 usePanScroll 常开，仅溢出时启动，grab/grabbing 手型）；右上角图钉固化后不随鼠标移出关闭，可多个并存（上限 10 个），未固化预览同时只保留一个、鼠标离开 400ms 宽限后自动关闭；同目标（页码+destX/destY）去重，外部 url 链接不参与；悬停链接时抑制悬停查词 tooltip。状态管理在 `hooks/useLinkPreviews.ts`，窗口组件 `components/LinkPreviewPopup.tsx`，PdfPage 仅上报悬停目标（`onLinkHover`），PdfViewer 按 `settings.linkPreviewEnabled` 门控上报并在开关关闭时清空已弹出窗口。
@@ -169,6 +170,7 @@ npm install
 │   ├── services/                      # 业务逻辑与 Tauri 命令封装
 │   │   ├── annotations.ts             # Annotation 类型（含 "comment"）+ CRUD + 持久化调用
 │   │   ├── backup.ts                  # 完整持久化数据 ZIP 备份 / 恢复的对话框与命令封装
+│   │   ├── activation.ts              # 匿名激活上报命令封装（失败仅记日志，不影响会话）
 │   │   ├── citations.ts               # SourceEvidence / CitationRef、引用校验与导航类型
 │   │   ├── pdfReferences.ts           # 条款/Table/Figure 标题索引（跨 item 合并、缓存、候选与无文本层降级）
 │   │   ├── settings.ts                # 应用设置 CRUD、PlatformId 联合类型、checkApiKey/deleteApiKey
@@ -198,6 +200,7 @@ npm install
 ├── src-tauri/                         # Tauri Rust 后端
 │   ├── src/
 │   │   ├── lib.rs                     # Tauri 命令注册与数据持久化（见 6.1）
+│   │   ├── activation.rs              # 匿名激活上报（固定端点、5 秒超时、single-flight、独立成功状态）
 │   │   ├── backup.rs                  # ZIP 备份 manifest / SHA-256 校验、staging 恢复与 rollback
 │   │   ├── llm_proxy.rs               # LLM 请求后端代理（chat_completions_stream 等）+ 工具 schema
 │   │   ├── web_tools.rs               # DeepSeek Search/Fetch API 代理（web_tools_search / web_tools_fetch）
@@ -356,6 +359,7 @@ cd src-tauri && cargo test
 - `cancel_chat_completions(request_id)`：中止进行中的 LLM 流。
 - `web_tools_search(query, count, need_content)` / `web_tools_fetch(url)`：DeepSeek Search/Fetch API 代理（`web_tools.rs`），Key 固定取钥匙串 `deepseek` 平台条目；fetch 校验 URL scheme/host/凭据，402/429/404/401 等错误分类为面向模型的文案且不回显响应体（防 Key 泄漏）。
 - `test_connection(...)`：测试当前平台配置连通性（配置向导与设置页使用）。
+- `report_activation()`：匿名激活上报，无参数。后端固定向 `activation.rs` 的 `ACTIVATION_ENDPOINT`（`https://wetesting.cn/api/public/specreader/activations`）发送 `{"event":"ai_activated","schema":1}`，2xx 后写入 `activation.json`。
 - `take_pending_open_pdfs()`：返回并清空后端缓存的冷启动待打开 PDF 路径（前端在 `open-pdf` listener 注册完成后调用一次）。
 
 ### 6.2 数据持久化
@@ -378,6 +382,7 @@ cd src-tauri && cargo test
     │   └── app.log                # 应用运行日志（默认 Warn 级别，可在设置中调整，保留最近 3 个文件各 10 MB）
     ├── print/
     │   └── SpecReader-print-{nanos}-{seq}.pdf  # 打印临时文件（文件名唯一；open_print_file 先写新文件，再清理 mtime 早于 10 分钟宽限期的旧 pdf）
+    ├── activation.json            # 匿名激活已成功标记（独立保存，不进入完整数据备份）
     ├── settings.json              # LLM 平台/模型 + 目标语言 + Agent Tools 开关 + 联网搜索开关 + 悬停翻译开关 + 条款链接悬停预览开关 + 日志级别 + 解读记录排序方式 + 界面主题 + lastSeenVersion（已读过更新内容的版本号）
     └── recent_files.json          # 最近打开文件列表
 ```
@@ -653,6 +658,7 @@ cd src-tauri && cargo test
 - `docs/TAB_HIBERNATION_DESIGN.md`：Tab 休眠设计（取消固定个数上限、双预算线、LRU 候选选择、唤醒恢复路径）。
 - `docs/LLM_PLATFORM_COMPATIBILITY.md`：各 LLM 平台 OpenAI 兼容性调研（平台预设参考）。
 - `docs/BACKLOG.md`：未修复工程项与未实施产品建议（整理自已删除的历史评审文档）。
+- `docs/ACTIVATION_API.md`：匿名激活客户端流程、HTTP 契约、服务端计数与日志最小化设计。
 - `TESTING.md`：详细测试说明与已发现的 bug 修复记录。
 - `README.md`：快速开始与项目简介（英文主文档，中文版为 `README.zh-CN.md`）。
 

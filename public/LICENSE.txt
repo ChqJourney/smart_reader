@@ -696,3 +696,17 @@ may consider it more useful to permit linking proprietary applications with
 the library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
+
+ANONYMOUS ACTIVATION STATISTICS
+===============================
+
+To count software activations, SpecReader AI sends one anonymous activation
+event after the first successful AI request. The event contains only an event
+name and API schema version. It contains no account, device or installation
+identifier, document, conversation content, or API key. The server stores only
+aggregate counts and does not retain individual activation records or full IP
+address logs. Source IP addresses and request times required for network
+communication are not used to identify or track users.
+
+By accepting this agreement and installing the software, you acknowledge and
+agree to this anonymous activation report.

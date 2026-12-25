@@ -44,6 +44,10 @@ vi.mock("../services/llm", async () => {
   };
 });
 
+vi.mock("../services/activation", () => ({
+  reportActivation: vi.fn(),
+}));
+
 // Mock Tauri event bridge (dictionary download progress is not used here).
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(() => Promise.resolve(() => {})),
@@ -220,6 +224,43 @@ describe("usePersistence", () => {
     // Advance timers so the debounced save effects settle.
     act(() => {
       vi.runAllTimers();
+    });
+  });
+
+  it("reports anonymous activation after a successful AI response", async () => {
+    const { streamChatCompletion } = await import("../services/llm");
+    const { reportActivation } = await import("../services/activation");
+    vi.mocked(streamChatCompletion).mockImplementation(makeMockStream());
+
+    let hookRef: UsePersistenceReturn;
+    render(
+      <TestHarness
+        onHook={(hook) => {
+          hookRef = hook;
+        }}
+      />
+    );
+    act(() => {
+      hookRef!.setSessions([
+        {
+          id: "session-activation",
+          sources: [],
+          messages: [
+            { id: "msg-1", role: "user", content: "initial", createdAt: 1000 },
+          ],
+          isStreaming: false,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ]);
+    });
+
+    act(() => {
+      hookRef!.handleFollowUp("session-activation", "follow up prompt");
+    });
+
+    await waitFor(() => {
+      expect(reportActivation).toHaveBeenCalled();
     });
   });
 

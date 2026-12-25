@@ -9,6 +9,7 @@ use tauri::Manager;
 const LOG_FILE_NAME: &str = "app";
 const MAX_LOG_FILE_SIZE: u128 = 10 * 1024 * 1024; // 10 MB
 
+mod activation;
 mod backup;
 mod dictionary;
 mod llm_proxy;
@@ -254,6 +255,7 @@ pub fn run() {
             check_dictionary,
             download_dictionary,
             lookup_word,
+            activation::report_activation,
             llm_proxy::chat_completions_stream,
             llm_proxy::cancel_chat_completions,
             llm_proxy::test_connection,

@@ -7,6 +7,7 @@ import {
   savePdfData,
 } from "../services/annotations";
 import { showConfirm } from "../services/dialog";
+import { reportActivation } from "../services/activation";
 import { error, info, warn } from "../services/logs";
 import { SelectionState } from "../services/selection";
 import {
@@ -1483,6 +1484,7 @@ export function usePersistence({
                 );
               }
               finishStreaming();
+              void reportActivation();
               maybeGenerateSummary(content);
               return;
             }

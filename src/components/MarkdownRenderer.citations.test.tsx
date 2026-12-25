@@ -41,6 +41,23 @@ describe("MarkdownRenderer citations", () => {
     });
   });
 
+  it("renders single-bracket citation markers as verified references", () => {
+    const onCitationClick = vi.fn();
+    render(
+      <MarkdownRenderer
+        content="Requirement[cite:src-1]"
+        citations={citations}
+        onCitationClick={onCitationClick}
+      />
+    );
+    const link = screen.getByRole("link", { name: "[1]" });
+    expect(link).toHaveClass("markdown-citation", "verified");
+    fireEvent.click(link);
+    expect(onCitationClick).toHaveBeenCalledWith(
+      expect.objectContaining({ citationId: "src-1", verified: true })
+    );
+  });
+
   it("makes explicit page and clause text clickable as unverified navigation", () => {
     const onCitationClick = vi.fn();
     render(

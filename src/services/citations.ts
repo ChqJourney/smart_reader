@@ -43,7 +43,8 @@ export interface CitationNavigation {
   verified: boolean;
 }
 
-const MARKER_PATTERN = /\[\[cite:([A-Za-z0-9_-]+)\]\]/g;
+// 兼容模型输出的单方括号变体 [cite:...]，统一按双方括号 [[cite:...]] 解析
+const MARKER_PATTERN = /\[{1,2}cite:([A-Za-z0-9_-]+)\]{1,2}/g;
 
 export function createEvidenceId(): string {
   return `src-${crypto.randomUUID()}`;

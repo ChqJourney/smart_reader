@@ -44,6 +44,18 @@ describe("citations", () => {
     expect(citations[0].evidence).toEqual(evidenceFromStash(source));
   });
 
+  it("accepts single-bracket citation markers emitted by some models", () => {
+    const session = createSession([source], "question");
+    const singleBracketMarker = `[cite:stash-${source.id}]`;
+    const message = assistant(`Requirement${singleBracketMarker}`);
+    session.messages.push(message);
+
+    const citations = validateMessageCitations(session, message);
+    expect(citations).toHaveLength(1);
+    expect(citations[0].status).toBe("verified");
+    expect(stripCitationMarkers(`要求${singleBracketMarker}。`)).toBe("要求。");
+  });
+
   it("rejects fabricated or unknown evidence ids", () => {
     const session = createSession([source], "question");
     const message = assistant("Claim[[cite:src-fabricated]]");

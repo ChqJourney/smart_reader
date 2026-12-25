@@ -30,7 +30,7 @@ const REFERENCE_ID = String.raw`(?:[A-Z](?:\.\d+)+|\d+(?:\.\d+)*)(?:[A-Z])?`;
 const COMPOUND_PAGE_PATTERN =
   /(?:印刷\s*)?第\s*(\d{1,5})\s*页\s*[（(]\s*PDF\s*第\s*(\d{1,5})\s*页\s*[）)]|\bPage\s+(\d{1,5})\s*\(\s*PDF\s+page\s+(\d{1,5})\s*\)/i;
 const TOKEN_PATTERN = new RegExp(
-  String.raw`(?:印刷\s*)?第\s*\d{1,5}\s*页\s*[（(]\s*PDF\s*第\s*\d{1,5}\s*页\s*[）)]|\bPage\s+\d{1,5}\s*\(\s*PDF\s+page\s+\d{1,5}\s*\)|\bPDF\s*第\s*\d{1,5}\s*页|\bPDF\s+page\s+\d{1,5}|印刷\s*第\s*[A-Za-z0-9.-]{1,20}\s*页|印刷页\s*[A-Za-z0-9.-]{1,20}|\bprinted\s+page\s+[A-Za-z0-9.-]{1,20}|\[\[cite:([A-Za-z0-9_-]+)\]\]|第\s*\d{1,5}\s*页|\bpp?\.\s*\d{1,5}(?:\s*[-–]\s*\d{1,5})?|(?:\b(?:Clause|Section)\s+${REFERENCE_ID}|第\s*${REFERENCE_ID}\s*条|\bTable\s+${REFERENCE_ID}|表\s*${REFERENCE_ID}|\b(?:Figure|Fig\.)\s*${REFERENCE_ID}|图\s*${REFERENCE_ID})`,
+  String.raw`(?:印刷\s*)?第\s*\d{1,5}\s*页\s*[（(]\s*PDF\s*第\s*\d{1,5}\s*页\s*[）)]|\bPage\s+\d{1,5}\s*\(\s*PDF\s+page\s+\d{1,5}\s*\)|\bPDF\s*第\s*\d{1,5}\s*页|\bPDF\s+page\s+\d{1,5}|印刷\s*第\s*[A-Za-z0-9.-]{1,20}\s*页|印刷页\s*[A-Za-z0-9.-]{1,20}|\bprinted\s+page\s+[A-Za-z0-9.-]{1,20}|\[{1,2}cite:([A-Za-z0-9_-]+)\]{1,2}|第\s*\d{1,5}\s*页|\bpp?\.\s*\d{1,5}(?:\s*[-–]\s*\d{1,5})?|(?:\b(?:Clause|Section)\s+${REFERENCE_ID}|第\s*${REFERENCE_ID}\s*条|\bTable\s+${REFERENCE_ID}|表\s*${REFERENCE_ID}|\b(?:Figure|Fig\.)\s*${REFERENCE_ID}|图\s*${REFERENCE_ID})`,
   "gi"
 );
 const SKIPPED_TAGS = new Set([

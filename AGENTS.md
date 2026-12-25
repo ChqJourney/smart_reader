@@ -75,7 +75,7 @@
 
 ## 3. 开发环境要求
 
-- Node.js >= 18
+- Node.js >= 20.19（修复版 parse5 依赖的 entities 9 要求）
 - Rust >= 1.90（tauri-plugin-updater 2.14.1 的 MSRV）
 - Tauri CLI（可选，项目内已有 `@tauri-apps/cli`）
 

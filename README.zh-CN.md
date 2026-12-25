@@ -16,7 +16,7 @@
 
 ## 开发环境要求
 
-- Node.js >= 18
+- Node.js >= 20.19
 - Rust >= 1.77.2
 - Tauri CLI（可选，项目内已有 `@tauri-apps/cli`）
 

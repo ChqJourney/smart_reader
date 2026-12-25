@@ -12,6 +12,10 @@
 
 - 按各平台官方文档更新模型预设：新增 Kimi K3.1 Pro / Highspeed、MiMo V2.6 Pro Ultraspeed、Qwen4 Max / Qwen3.8 Flash、GLM-5.4、Doubao Seed 2.2 Turbo / Evolving，以及 OpenRouter 的 GPT-6.2 Sol / Claude Fable 5.2；同步修正上下文、视觉与思考能力，移除即将全线下线的 Kimi K2.6，并适配 K3.1 / GLM-5.4 无法关闭思考的请求参数。
 
+### Fixed
+
+- 升级 Vite 至 6.4.6、parse5 至 8.1.1、semver 至 6.3.2 / 7.8.6，修复 CI 安全审计上报的开发服务器远程代码执行、HTML 解析拒绝服务与版本范围解析正则拒绝服务漏洞；修复版 parse5 的依赖要求 Node.js >= 20.19，开发环境说明已同步。
+
 ## [1.6.2] - 2026-12-11
 
 ### Fixed

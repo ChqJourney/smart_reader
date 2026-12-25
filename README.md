@@ -16,7 +16,7 @@ A desktop AI assistant for testing & certification engineers, designed to reduce
 
 ## Requirements
 
-- Node.js >= 18
+- Node.js >= 20.19
 - Rust >= 1.77.2
 - Tauri CLI (optional; `@tauri-apps/cli` is already a project dependency)
 

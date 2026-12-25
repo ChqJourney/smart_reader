@@ -2975,7 +2975,7 @@ describe("usePersistence", () => {
         ...DEFAULT_SETTINGS,
         agentToolsEnabled: true,
         platformId: "kimi",
-        llm: { ...DEFAULT_SETTINGS.llm, model: "kimi-k2.6" },
+        llm: { ...DEFAULT_SETTINGS.llm, model: "kimi-k3.1-pro" },
       },
     });
 

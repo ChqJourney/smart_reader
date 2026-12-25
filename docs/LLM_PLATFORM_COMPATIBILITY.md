@@ -1,7 +1,7 @@
 # LLM 平台兼容性调研报告
 
 > 日期：2026-07-15
-> 更新：2026-10-11 按各平台官方文档重新核对模型名单与预设表（§1.1、§4.2），与 `src/data/platformPresets.ts` 当前口径一致；方案 B（后端代理）与 Settings 平台预设下拉均已落地，§三～§六保留为设计依据存档。
+> 更新：2026-12-25 按各平台官方文档重新核对模型名单、上下文与能力标记（§1.1、§4.2），与 `src/data/platformPresets.ts` 当前口径一致；方案 B（后端代理）与 Settings 平台预设下拉均已落地，§三～§六保留为设计依据存档。
 > 目的：为方案 B（Rust 后端代理 LLM 请求）的设计提供依据，评估主流 LLM 平台的兼容性，并给出 Settings Modal 的简化建议。
 > 背景：dev 状态下 DeepSeek 调用正常，火山引擎 Coding Plan 报 `TypeError: Load failed`。根因是火山引擎 Coding Plan 端点 CORS 不允许 `authorization` 头。
 
@@ -11,15 +11,18 @@
 
 ### 1.1 在线推理 API（按量计费，第三方应用合规使用）
 
-| 平台            | Base URL                                                                     | 认证                               | 模型名示例（2026-10 核对）                                     | OpenAI 兼容 | 备注                                                                               |
-| --------------- | ---------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------- |
-| DeepSeek        | `https://api.deepseek.com` 或 `/v1`                                          | `Bearer sk-...`                    | `deepseek-flash`、`deepseek-v4-pro`                            | ✅ 完整     | 国内最便宜之一；`deepseek-chat`/`deepseek-reasoner` 已于 2026-07 下线              |
-| Kimi (Moonshot) | `https://api.moonshot.cn/v1`（国内）<br>`https://api.moonshot.ai/v1`（国际） | `Bearer sk-...`                    | `kimi-k3`、`kimi-k2.6`                                         | ✅ 完整     | 长上下文优势；`moonshot-v1` 系列已于 2026-08-31 下线，控制台迁至 platform.kimi.com |
-| 阿里云百炼      | `https://dashscope.aliyuncs.com/compatible-mode/v1`                          | `Bearer sk-...`                    | `qwen3.8-max`、`qwen3.7-plus`、`qwen-flash`、`deepseek-v4-pro` | ✅ 完整     | 聚合 Qwen/DeepSeek/Kimi/GLM/MiniMax 等多家模型；`qwen-turbo` 2026-07 停止调用      |
-| 智谱 GLM        | `https://open.bigmodel.cn/api/paas/v4/`（**末尾斜杠不能省**）                | `Bearer xxxxxx.yyyyyyyy`（含点号） | `glm-5.3`、`glm-5.3-flash`、`glm-4.7-flash`                    | ✅ 完整     | API Key 是两段式，含点号；GLM-5.3 系列 thinking 只接受 `enabled`                   |
-| 火山引擎方舟    | `https://ark.cn-beijing.volces.com/api/v3`                                   | `Bearer sk-...`                    | `doubao-seed-2-1-pro-260915`、`doubao-seed-2-1-lite-260915`    | ✅ 完整     | 模型名是「Model ID」长串，不是模型品牌名；seed-2.0 已于 2026-10/11 分批下线        |
-| OpenRouter      | `https://openrouter.ai/api/v1`                                               | `Bearer sk-or-...`                 | `openai/gpt-5-mini`、`anthropic/claude-sonnet-4.5`             | ✅ 完整     | 聚合 300+ 模型，模型名是 `provider/model` 格式                                     |
-| OpenAI 官方     | `https://api.openai.com/v1`                                                  | `Bearer sk-...`                    | `gpt-5.6-terra`、`gpt-5.6-sol`、`gpt-5.6-luna`                 | ✅ 完整     | gpt-6.x 的 tool calling 仅支持 Responses API，不走 Chat Completions                |
+| 平台            | Base URL                                                                     | 认证                               | 模型名示例（2026-12 核对）                                                                   | OpenAI 兼容 | 备注                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| DeepSeek        | `https://api.deepseek.com` 或 `/v1`                                          | `Bearer sk-...`                    | `deepseek-flash`、`deepseek-v4-pro`                                                          | ✅ 完整     | `deepseek-flash` 当前由 V4.1-Flash-1214 承接；`deepseek-chat`/`deepseek-reasoner` 已于 2026-07 下线                                       |
+| Kimi (Moonshot) | `https://api.moonshot.cn/v1`（国内）<br>`https://api.moonshot.ai/v1`（国际） | `Bearer sk-...`                    | `kimi-k3.1-pro`、`kimi-k3.1-pro-highspeed`、`kimi-k3`                                        | ✅ 完整     | K3.1 Pro 始终思考；K2.6 已停止向新用户提供并将于 2026 年 12 月底全线下线，控制台迁至 platform.kimi.com                                    |
+| Xiaomi MiMo     | `https://api.xiaomimimo.com/v1`                                              | `Bearer sk-...`                    | `mimo-v2.6-pro`、`mimo-v2.6-pro-ultraspeed`、`mimo-v2.6-flash`                               | ✅ 完整     | V2.6 全系 1M 上下文、原生多模态；Ultraspeed 最高 20 倍速；V2.5 已于 2026-10-21 失效                                                       |
+| 阿里云百炼      | `https://dashscope.aliyuncs.com/compatible-mode/v1`                          | `Bearer sk-...`                    | `qwen4-max`、`qwen3.7-plus`、`qwen3.8-max`、`qwen3.8-flash`、`qwen-flash`、`deepseek-v4-pro` | ✅ 完整     | Qwen4 Max 为当前旗舰；Qwen3.8 Max 也支持思考；上述 Qwen 型号为 1,000,000 tokens 上下文                                                    |
+| 智谱 GLM        | `https://open.bigmodel.cn/api/paas/v4/`（**末尾斜杠不能省**）                | `Bearer xxxxxx.yyyyyyyy`（含点号） | `glm-5.4`、`glm-5.3`、`glm-5.3-flash`、`glm-4.7-flash`                                       | ✅ 完整     | GLM-5.4 新增视觉能力；GLM-5.3 / 5.4 系列 thinking 只接受 `enabled`                                                                        |
+| 火山引擎方舟    | `https://ark.cn-beijing.volces.com/api/v3`                                   | `Bearer sk-...`                    | `doubao-seed-2-2-turbo-261215`、`doubao-seed-evolving`、Seed 2.1 Pro / Lite                  | ✅ 完整     | 模型名是「Model ID」长串；Seed 2.2 / Evolving / 2.1 Pro / 2.1 Lite 均为 1M 上下文并支持思考                                               |
+| OpenRouter      | `https://openrouter.ai/api/v1`                                               | `Bearer sk-or-...`                 | `openai/gpt-6.2-sol`、`anthropic/claude-fable-5.2`、`deepseek/deepseek-v4.1-flash`           | ✅ 完整     | 聚合数百个模型，模型名是 `provider/model` 格式；收录型号均支持图片与 `tools` 参数                                                         |
+| OpenAI 官方     | `https://api.openai.com/v1`                                                  | `Bearer sk-...`                    | `gpt-5.6-terra`、`gpt-5.6-sol`、`gpt-5.6-luna`                                               | ✅ 完整     | 当前 GPT-6.1 / 6.2 / 6.3 的函数调用仅支持 Responses API；6 Luna 在 Chat Completions 仅 `reasoning_effort=none` 时支持函数调用，故暂不收录 |
+
+核对来源（均为官方文档）：[DeepSeek API](https://api-docs.deepseek.com/)、[Kimi 模型列表](https://platform.kimi.com/docs/models)、[Kimi K3.1 Pro](https://platform.kimi.com/docs/guide/kimi-k3-1-pro-quickstart)、[MiMo 模型发布记录](https://platform.xiaomimimo.com/docs/en-US/updates/model)、[百炼模型选择](https://help.aliyun.com/zh/model-studio/models)、[Qwen4 Max](https://help.aliyun.com/zh/model-studio/qwen4-max)、[Qwen3.8 Flash](https://help.aliyun.com/zh/model-studio/qwen3-8-flash)、[GLM-5.4](https://docs.bigmodel.cn/cn/guide/models/glm-5.4)、[火山方舟模型列表](https://docs.volcengine.com/docs/82379/1593702)、[OpenRouter Models API](https://openrouter.ai/api/v1/models)、[OpenAI 模型列表](https://platform.openai.com/docs/models)。
 
 ### 1.2 订阅套餐 API（Coding Plan / Token Plan 等）
 
@@ -147,14 +150,14 @@ enum StreamEvent {
 
 #### 选定平台后的行为
 
-| 字段     | 行为                                                                        |
-| -------- | --------------------------------------------------------------------------- |
-| Base URL | 自动填入预设值，默认只读（点击"高级"可编辑，给特殊需求）                    |
-| 模型     | 变成下拉选择，列出该平台常用模型（含简短说明，如"qwen3.7-plus — 官方首选"） |
-| API Key  | 仍是文本框，旁边显示「如何获取 API Key?」链接，跳转该平台控制台             |
-| 连接测试 | 新增「测试连接」按钮，发送最小请求验证三项配置是否正确                      |
+| 字段     | 行为                                                                     |
+| -------- | ------------------------------------------------------------------------ |
+| Base URL | 自动填入预设值，默认只读（点击"高级"可编辑，给特殊需求）                 |
+| 模型     | 变成下拉选择，列出该平台常用模型（含简短说明，如"qwen4-max — 最新旗舰"） |
+| API Key  | 仍是文本框，旁边显示「如何获取 API Key?」链接，跳转该平台控制台          |
+| 连接测试 | 新增「测试连接」按钮，发送最小请求验证三项配置是否正确                   |
 
-#### 预设配置表（已落地，以下为 2026-10-11 快照）
+#### 预设配置表（已落地，以下为 2026-12-25 快照）
 
 实际数据源在 `src/data/platformPresets.ts`（含 `supportsThinking` / `supportsVision` / `contextWindow` 等字段），此处仅列 id/label 示意：
 
@@ -164,7 +167,10 @@ const PLATFORM_PRESETS = {
     label: "DeepSeek",
     baseUrl: "https://api.deepseek.com/v1",
     models: [
-      { id: "deepseek-flash", label: "DeepSeek Flash（快速，便宜，支持看图）" },
+      {
+        id: "deepseek-flash",
+        label: "DeepSeek V4.1 Flash（快速，便宜，支持看图）",
+      },
       { id: "deepseek-v4-pro", label: "DeepSeek V4 Pro（旗舰，最强）" },
     ],
     apiKeyHelpUrl: "https://platform.deepseek.com/api_keys",
@@ -173,24 +179,55 @@ const PLATFORM_PRESETS = {
     label: "Kimi（月之暗面）",
     baseUrl: "https://api.moonshot.cn/v1",
     models: [
-      { id: "kimi-k3", label: "Kimi K3（最新旗舰，1M 上下文，支持看图）" },
-      { id: "kimi-k2.6", label: "Kimi K2.6（通用，256K 上下文，支持看图）" },
+      {
+        id: "kimi-k3.1-pro",
+        label: "Kimi K3.1 Pro（最新旗舰，1M 上下文，支持看图）",
+      },
+      {
+        id: "kimi-k3.1-pro-highspeed",
+        label: "Kimi K3.1 Pro Highspeed（2–3 倍速，1M 上下文，支持看图）",
+      },
+      { id: "kimi-k3", label: "Kimi K3（上一代旗舰，1M 上下文，支持看图）" },
     ],
     apiKeyHelpUrl: "https://platform.kimi.com/console/api-keys",
+  },
+  xiaomimimo: {
+    label: "Xiaomi MiMo",
+    baseUrl: "https://api.xiaomimimo.com/v1",
+    models: [
+      {
+        id: "mimo-v2.6-pro",
+        label: "MiMo-V2.6-Pro（旗舰，1M 上下文，支持看图）",
+      },
+      {
+        id: "mimo-v2.6-pro-ultraspeed",
+        label: "MiMo-V2.6-Pro-Ultraspeed（最高 20 倍速，1M 上下文，支持看图）",
+      },
+      {
+        id: "mimo-v2.6-flash",
+        label: "MiMo-V2.6-Flash（快速，1M 上下文，支持看图）",
+      },
+    ],
+    apiKeyHelpUrl: "https://platform.xiaomimimo.com/console/api-keys",
   },
   bailian: {
     label: "阿里云百炼（通义千问等）",
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
     models: [
+      { id: "qwen4-max", label: "Qwen4 Max（最新旗舰，1M 上下文，支持看图）" },
       {
         id: "qwen3.7-plus",
-        label: "Qwen3.7 Plus（官方首选，1M 上下文，支持看图）",
+        label: "Qwen3.7 Plus（高性价比，1M 上下文，支持看图）",
       },
       {
         id: "qwen3.8-max",
-        label: "Qwen3.8 Max（最新旗舰，1M 上下文，支持看图）",
+        label: "Qwen3.8 Max（上一代旗舰，1M 上下文，支持看图）",
       },
-      { id: "qwen-flash", label: "Qwen Flash（最快，最便宜，1M 上下文）" },
+      {
+        id: "qwen3.8-flash",
+        label: "Qwen3.8 Flash（快速低成本，1M 上下文，支持看图）",
+      },
+      { id: "qwen-flash", label: "Qwen Flash（轻量，1M 上下文）" },
       {
         id: "deepseek-v4-pro",
         label: "DeepSeek V4 Pro（百炼直供，1M 上下文）",
@@ -202,7 +239,8 @@ const PLATFORM_PRESETS = {
     label: "智谱 GLM",
     baseUrl: "https://open.bigmodel.cn/api/paas/v4/",
     models: [
-      { id: "glm-5.3", label: "GLM-5.3（最新旗舰，1M 上下文）" },
+      { id: "glm-5.4", label: "GLM-5.4（最新旗舰，1M 上下文，支持看图）" },
+      { id: "glm-5.3", label: "GLM-5.3（上一代旗舰，1M 上下文）" },
       {
         id: "glm-5.3-flash",
         label: "GLM-5.3 Flash（原生多模态，1M 上下文，支持看图）",
@@ -218,12 +256,20 @@ const PLATFORM_PRESETS = {
     baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
     models: [
       {
+        id: "doubao-seed-2-2-turbo-261215",
+        label: "Doubao Seed 2.2 Turbo（最新，1M 上下文，支持看图）",
+      },
+      {
+        id: "doubao-seed-evolving",
+        label: "Doubao Seed Evolving（持续进化，Coding / Agent，支持看图）",
+      },
+      {
         id: "doubao-seed-2-1-pro-260915",
-        label: "Doubao Seed 2.1 Pro（旗舰，支持看图）",
+        label: "Doubao Seed 2.1 Pro（旗舰，1M 上下文，支持看图）",
       },
       {
         id: "doubao-seed-2-1-lite-260915",
-        label: "Doubao Seed 2.1 Lite（轻量，支持看图）",
+        label: "Doubao Seed 2.1 Lite（轻量，1M 上下文，支持看图）",
       },
     ],
     apiKeyHelpUrl:
@@ -235,10 +281,13 @@ const PLATFORM_PRESETS = {
     label: "OpenRouter（聚合多家模型）",
     baseUrl: "https://openrouter.ai/api/v1",
     models: [
-      { id: "openai/gpt-5-mini", label: "GPT-5 mini（便宜，支持看图）" },
       {
-        id: "anthropic/claude-sonnet-4.5",
-        label: "Claude Sonnet 4.5（强，1M 上下文，支持看图）",
+        id: "openai/gpt-6.2-sol",
+        label: "GPT-6.2 Sol（均衡，1.05M 上下文，支持看图）",
+      },
+      {
+        id: "anthropic/claude-fable-5.2",
+        label: "Claude Fable 5.2（强，1M 上下文，支持看图）",
       },
       {
         id: "deepseek/deepseek-v4.1-flash",
@@ -251,7 +300,7 @@ const PLATFORM_PRESETS = {
   openai: {
     label: "OpenAI 官方",
     baseUrl: "https://api.openai.com/v1",
-    // 不收录 gpt-6.x：其 tool calling 仅支持 Responses API，与 Chat Completions 代理不兼容
+    // GPT-6.x 的函数调用仍有 Responses API 限制，保留兼容 Chat Completions Agent Tools 的 5.6 系列
     models: [
       { id: "gpt-5.6-terra", label: "GPT-5.6 Terra（均衡，推荐，支持看图）" },
       { id: "gpt-5.6-sol", label: "GPT-5.6 Sol（旗舰，支持看图）" },

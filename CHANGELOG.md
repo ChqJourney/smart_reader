@@ -10,7 +10,7 @@
 
 ### Added
 
-- 新增匿名激活统计：首次 AI 会话成功后由后端仅发送一次无标识符事件，本地记录上报状态，失败静默并可在后续成功会话重试；安装许可页末尾同步披露数据范围，提供服务端接口设计文档。
+- 按各平台官方文档更新模型预设：新增 Kimi K3.1 Pro / Highspeed、MiMo V2.6 Pro Ultraspeed、Qwen4 Max / Qwen3.8 Flash、GLM-5.4、Doubao Seed 2.2 Turbo / Evolving，以及 OpenRouter 的 GPT-6.2 Sol / Claude Fable 5.2；同步修正上下文、视觉与思考能力，移除即将全线下线的 Kimi K2.6，并适配 K3.1 / GLM-5.4 无法关闭思考的请求参数。
 
 ## [1.6.2] - 2026-12-11
 

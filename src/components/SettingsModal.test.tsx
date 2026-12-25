@@ -180,7 +180,7 @@ describe("SettingsModal", () => {
     );
     expect(screen.getByLabelText(/API 密钥/)).toHaveValue("");
     expect(screen.getByLabelText("模型名称")).toHaveTextContent(
-      "DeepSeek Flash（快速，便宜，支持看图）"
+      "DeepSeek V4.1 Flash（快速，便宜，支持看图）"
     );
   });
 

@@ -282,10 +282,10 @@ fn chat_message_to_wire(msg: &ChatMessage) -> serde_json::Value {
     out
 }
 
-/// GLM-5.3 系列（含 flash/flashx）的 thinking.type 只接受 "enabled"，
+/// GLM-5.3 / 5.4 系列的 thinking.type 只接受 "enabled"，Kimi K3.1 始终思考。
 /// 发送 disabled 会被平台拒绝；对这些模型静默省略参数，退化为模型默认。
 fn thinking_cannot_be_disabled(model: &str) -> bool {
-    model.starts_with("glm-5.3")
+    model.starts_with("glm-5.3") || model.starts_with("glm-5.4") || model.starts_with("kimi-k3.1")
 }
 
 /// Build the JSON request body for the chat completions API.
@@ -320,7 +320,12 @@ fn build_request_body(
             body["reasoning_effort"] = serde_json::json!("high");
         }
         ThinkingMode::Disabled => {
-            if !thinking_cannot_be_disabled(model) {
+            if thinking_cannot_be_disabled(model) {
+                // K3.1 无法关闭思考，用最低强度替代 disabled，避免默认 max 带来额外开销。
+                if model.starts_with("kimi-k3.1") {
+                    body["reasoning_effort"] = serde_json::json!("low");
+                }
+            } else {
                 body["thinking"] = serde_json::json!({"type": "disabled"});
             }
         }
@@ -1280,8 +1285,8 @@ mod tests {
     }
 
     #[test]
-    fn build_request_body_disabled_thinking_omitted_for_glm53() {
-        // GLM-5.3 系列 thinking 只接受 enabled，disabled 请求静默省略参数
+    fn build_request_body_disabled_thinking_omitted_for_always_on_models() {
+        // GLM-5.3 / 5.4 只接受 enabled，Kimi K3.1 始终思考，disabled 请求不能原样发送
         let messages = vec![ChatMessage {
             role: "user".into(),
             content: "hi".into(),
@@ -1289,10 +1294,29 @@ mod tests {
             tool_calls: None,
             reasoning_content: None,
         }];
-        for model in ["glm-5.3", "glm-5.3-flash"] {
-            let body = build_request_body(&messages, model, &ThinkingMode::Disabled, false, false, false);
+        for model in ["glm-5.3", "glm-5.3-flash", "glm-5.4"] {
+            let body = build_request_body(
+                &messages,
+                model,
+                &ThinkingMode::Disabled,
+                false,
+                false,
+                false,
+            );
             assert!(body.get("thinking").is_none(), "model={model}");
             assert!(body.get("reasoning_effort").is_none(), "model={model}");
+        }
+        for model in ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"] {
+            let body = build_request_body(
+                &messages,
+                model,
+                &ThinkingMode::Disabled,
+                false,
+                false,
+                false,
+            );
+            assert!(body.get("thinking").is_none(), "model={model}");
+            assert_eq!(body["reasoning_effort"], "low", "model={model}");
         }
         // GLM-5.2 等旧系列仍可正常关闭思考
         let body = build_request_body(&messages, "glm-5.2", &ThinkingMode::Disabled, false, false, false);

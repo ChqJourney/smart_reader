@@ -822,6 +822,63 @@ describe("PdfViewer continuous mode page jump", () => {
     });
   });
 
+  it("resizes the outline sidebar by dragging and clamps its width", async () => {
+    const mockPdfWithOutline = {
+      ...createMockPdf(),
+      getOutline: vi.fn(() =>
+        Promise.resolve([
+          {
+            title: "Section 1",
+            dest: [null, { name: "XYZ" }, 0, 0, 0],
+            url: null,
+            items: [],
+          },
+        ])
+      ),
+    };
+    mockGetDocument.mockReturnValue({
+      promise: Promise.resolve(mockPdfWithOutline),
+    });
+
+    const { container } = render(
+      <PdfViewer filePath="/fake/test.pdf" settings={DEFAULT_SETTINGS} />
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText("目录")).not.toBeDisabled();
+    });
+    fireEvent.click(screen.getByLabelText("目录"));
+
+    const sidebar = container.querySelector<HTMLElement>(
+      ".pdf-outline-sidebar"
+    )!;
+    const viewerBody =
+      container.querySelector<HTMLElement>(".pdf-viewer-body")!;
+    const resizer = container.querySelector<HTMLElement>(
+      ".pdf-outline-resizer"
+    )!;
+    expect(sidebar.style.width).toBe("240px");
+    vi.spyOn(viewerBody, "getBoundingClientRect").mockReturnValue({
+      width: 800,
+    } as DOMRect);
+
+    fireEvent.mouseDown(resizer, { clientX: 240, clientY: 100 });
+    expect(document.body.style.cursor).toBe("col-resize");
+    expect(document.body.style.userSelect).toBe("none");
+
+    fireEvent.mouseMove(window, { clientX: 340, clientY: 100 });
+    expect(sidebar.style.width).toBe("340px");
+
+    fireEvent.mouseMove(window, { clientX: 1000, clientY: 100 });
+    expect(sidebar.style.width).toBe("560px");
+
+    fireEvent.mouseMove(window, { clientX: -1000, clientY: 100 });
+    expect(sidebar.style.width).toBe("160px");
+
+    fireEvent.mouseUp(window);
+    expect(document.body.style.cursor).toBe("");
+    expect(document.body.style.userSelect).toBe("");
+  });
+
   it("jumps to the outline destination's exact Y position, not just the page top", async () => {
     // dest 为 XYZ 形态，带用户空间 Y=400；mock 的 scale=1 viewport 转换后
     // pdfY 同为 400，跳转应滚到「页首 + 400 × live scale − 上方留白」。

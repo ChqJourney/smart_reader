@@ -60,4 +60,25 @@ test.describe("PDF outline jump", () => {
     // line 6 在页内 432pt 处：只跳页首会得到 2424，精确跳转应为 2992。
     expect(await getScrollTop(page)).toBeCloseTo(expectedScrollTop(3, 6), -1);
   });
+
+  test("dragging the outline edge resizes the sidebar", async ({ page }) => {
+    await page.getByLabel("目录").click();
+    const sidebar = page.locator(".pdf-outline-sidebar");
+    const resizer = page.locator(".pdf-outline-resizer");
+    await expect(sidebar).toHaveCSS("width", "240px");
+
+    const box = await resizer.boundingBox();
+    if (!box) throw new Error("outline resizer is not visible");
+    const startX = box.x + box.width / 2;
+    const startY = box.y + 100;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX + 120, startY, { steps: 6 });
+    await page.mouse.up();
+
+    await expect(sidebar).toHaveCSS("width", "360px");
+    await page.getByLabel("关闭目录").click();
+    await page.getByLabel("目录").click();
+    await expect(sidebar).toHaveCSS("width", "360px");
+  });
 });

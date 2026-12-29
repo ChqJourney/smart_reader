@@ -37,6 +37,7 @@ import { useScrollPageSync } from "../hooks/useScrollPageSync";
 import { useTabRestore } from "../hooks/useTabRestore";
 import { useLinkPreviews, resolveLinkDest } from "../hooks/useLinkPreviews";
 import { usePanScroll } from "../hooks/usePanScroll";
+import { useDrag } from "../hooks/useDrag";
 import LinkPreviewPopup from "./LinkPreviewPopup";
 import "./PdfViewer.css";
 
@@ -127,6 +128,9 @@ interface PdfViewerProps {
 }
 
 const SCROLL_STEP = 80; // px for arrow keys
+const OUTLINE_DEFAULT_WIDTH = 240;
+const OUTLINE_MIN_WIDTH = 160;
+const OUTLINE_MIN_CANVAS_WIDTH = 240;
 const CONTAINER_PADDING_TOP = 24; // must match .pdf-canvas-container.continuous padding-top
 const PAGE_SPACING = 24; // must match .pdf-page-wrapper margin-bottom
 /**
@@ -256,6 +260,7 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(
       `${Math.round((initialState?.scale ?? 1.5) * 100)}%`
     );
     const [outlineOpen, setOutlineOpen] = useState(false);
+    const [outlineWidth, setOutlineWidth] = useState(OUTLINE_DEFAULT_WIDTH);
     // Cmd/Ctrl+G 跳页面板与跳页大数字闪卡。
     const [jumpOpen, setJumpOpen] = useState(false);
     const [flashPage, setFlashPage] = useState<number | null>(null);
@@ -269,6 +274,7 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(
     const jumpScrollCleanupRef = useRef<(() => void) | null>(null);
     const wheelDeltaRef = useRef(0);
     const lastWheelDirectionRef = useRef(0);
+    const outlineDraggingRef = useRef(false);
     const lastStateRef = useRef<PdfViewerState>({
       pageNum: initialState?.pageNum ?? 1,
       scale: initialState?.scale ?? 1.5,
@@ -282,6 +288,43 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(
     useEffect(() => {
       onStateChangeRef.current = onStateChange;
     }, [onStateChange]);
+
+    const handleOutlineResizeMove = useCallback((dx: number) => {
+      setOutlineWidth((width) => {
+        const bodyWidth =
+          viewerBodyRef.current?.getBoundingClientRect().width ?? 0;
+        const maxWidth =
+          bodyWidth > 0
+            ? Math.max(OUTLINE_MIN_WIDTH, bodyWidth - OUTLINE_MIN_CANVAS_WIDTH)
+            : Number.POSITIVE_INFINITY;
+        return Math.round(
+          Math.max(OUTLINE_MIN_WIDTH, Math.min(width + dx, maxWidth))
+        );
+      });
+    }, []);
+    const endOutlineResize = useCallback(() => {
+      if (!outlineDraggingRef.current) return;
+      outlineDraggingRef.current = false;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    }, []);
+    useEffect(() => endOutlineResize, [endOutlineResize]);
+    const { isDragging: isOutlineResizing, handlers: outlineResizeHandlers } =
+      useDrag({
+        onMove: handleOutlineResizeMove,
+        onEnd: endOutlineResize,
+        threshold: 0,
+      });
+    const startOutlineResize = useCallback(
+      (event: React.MouseEvent) => {
+        if (event.button !== 0) return;
+        outlineDraggingRef.current = true;
+        document.body.style.cursor = "col-resize";
+        document.body.style.userSelect = "none";
+        outlineResizeHandlers.onMouseDown(event);
+      },
+      [outlineResizeHandlers]
+    );
 
     // Zoom constants (used by useZoomAnchor and zoomOut/zoomIn/wheel handler).
     const MIN_SCALE = 0.1;
@@ -1278,29 +1321,41 @@ const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(
 
         <div className="pdf-viewer-body" ref={viewerBodyRef}>
           {outlineOpen && (
-            <div className="pdf-outline-sidebar">
-              <div className="pdf-outline-header">
-                <span>{t("pdf.outlineTitle")}</span>
-                <button
-                  className="icon-btn"
-                  onClick={() => setOutlineOpen(false)}
-                  aria-label={t("pdf.closeOutline")}
-                  title={t("pdf.closeOutline")}
-                >
-                  <Icon name="close" size={14} />
-                </button>
+            <>
+              <div
+                className="pdf-outline-sidebar"
+                style={{ width: outlineWidth }}
+              >
+                <div className="pdf-outline-header">
+                  <span>{t("pdf.outlineTitle")}</span>
+                  <button
+                    className="icon-btn"
+                    onClick={() => setOutlineOpen(false)}
+                    aria-label={t("pdf.closeOutline")}
+                    title={t("pdf.closeOutline")}
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                </div>
+                <ul className="pdf-outline-list pdf-outline-list-root">
+                  {outline.map((item, index) => (
+                    <OutlineNode
+                      key={index}
+                      item={item}
+                      level={0}
+                      onClick={handleOutlineClick}
+                    />
+                  ))}
+                </ul>
               </div>
-              <ul className="pdf-outline-list pdf-outline-list-root">
-                {outline.map((item, index) => (
-                  <OutlineNode
-                    key={index}
-                    item={item}
-                    level={0}
-                    onClick={handleOutlineClick}
-                  />
-                ))}
-              </ul>
-            </div>
+              <div
+                className={`pdf-outline-resizer${isOutlineResizing ? " active" : ""}`}
+                onMouseDown={startOutlineResize}
+                aria-hidden="true"
+              >
+                <div className="pdf-outline-resizer-handle" />
+              </div>
+            </>
           )}
 
           <div

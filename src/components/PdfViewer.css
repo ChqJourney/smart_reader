@@ -134,12 +134,45 @@
 
 .pdf-outline-sidebar {
   width: 240px;
+  min-width: 160px;
+  max-width: calc(100% - 240px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   background: var(--surface-input);
   border-right: 1px solid var(--border-default);
   overflow: hidden;
+}
+
+.pdf-outline-resizer {
+  width: 6px;
+  margin: 0 -3px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  position: relative;
+  /* 高于 PdfPage 选区遮罩（z-index: 10），确保拖拽手柄可被鼠标命中。 */
+  z-index: 20;
+  transition: background 0.15s ease;
+}
+
+.pdf-outline-resizer:hover,
+.pdf-outline-resizer.active {
+  background: var(--accent-soft);
+}
+
+.pdf-outline-resizer-handle {
+  width: 3px;
+  height: 28px;
+  background: var(--surface-splitter);
+  border-radius: 2px;
+}
+
+.pdf-outline-resizer:hover .pdf-outline-resizer-handle,
+.pdf-outline-resizer.active .pdf-outline-resizer-handle {
+  background: var(--accent);
 }
 
 .pdf-outline-header {
